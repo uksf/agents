@@ -1,11 +1,12 @@
 #!/bin/sh
 set -eu
 
-usage="usage: pulsar-verify <candidate-root> [registered-verifier]
+me=$(basename "$0")
+usage="usage: $me <candidate-root> [registered-verifier]
   Runs npm run check of the candidate checkout, as a factory landing does.
   <candidate-root>  the candidate uksf/agents checkout to verify
-  example: scripts/pulsar-verify ../agents-candidate"
-die() { printf 'pulsar-verify: %s\n%s\n' "$*" "$usage" >&2; exit 2; }
+  example: scripts/$me ../agents-candidate"
+die() { printf '%s: %s\n%s\n' "$me" "$*" "$usage" >&2; exit 2; }
 
 case "${1:-}" in -h|--help) printf '%s\n' "$usage"; exit 0 ;; esac
 [ "$#" -ge 1 ] || die "missing <candidate-root>"
