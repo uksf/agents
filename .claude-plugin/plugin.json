@@ -1,0 +1,7 @@
+{
+  "name": "uksf-agents",
+  "version": "0.1.0",
+  "description": "Skills and verified knowledge for UKSF Arma 3 modding, the UKSF API, and the UKSF web app",
+  "homepage": "https://github.com/uksf/agents",
+  "repository": "https://github.com/uksf/agents"
+}
