@@ -43,8 +43,9 @@ Composed in `UKSF.Api/Extensions/ServiceExtensions.cs`:
 ## Real-time
 
 **SignalR** (the JSON casing trap is on [signalr-json-casing-mismatch](../concepts/signalr-json-casing-mismatch.md)):
-- Core hubs: `AllHub`, `AccountHub`, `NotificationHub`
-- Module hubs: `ServersHub`, `ModpackHub`
+- Core hubs (`UKSF.Api.Core`): `AllHub`, `AccountHub`, `AccountGroupedHub`, `NotificationsHub`
+- App hubs (`UKSF.Api`): `AdminHub`, `BoardHub`, `CommandRequestsHub`, `CommentThreadHub`, `UtilityHub`
+- Module hubs: `ServersHub` and `ResourcesHub` (ArmaServer), `ModpackHub`, `TeamspeakClientsHub`
 - Angular frontend connects via `SignalRService`
 
 ## Background processing
