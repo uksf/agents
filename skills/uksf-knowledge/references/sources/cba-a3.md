@@ -5,7 +5,7 @@ summary: "Foundation framework for Arma 3 mods. XEH, event handlers, settings, k
 
 # CBA_A3 — Community Base Addons
 
-**TL;DR**: Foundation mod that every serious Arma 3 modpack depends on. Provides the pre-Arma-native systems (event handlers, settings, keybinds, hashmaps) that community mods built on before BI shipped equivalents.
+CBA is the base mod that most Arma 3 modpacks depend on. It provides event handlers, settings, keybinds, and hashmaps, which community mods used before Arma had native equivalents.
 
 **Origin**: github.com/CBATeam/CBA_A3. GPLv2 with an explicit exception allowing non-GPL addons to CALL CBA functions without being themselves GPL-bound. Composition: ~56% SQF, ~33% C++, 5,432+ commits.
 

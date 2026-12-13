@@ -1,11 +1,11 @@
 ---
-title: "UKSF API stack (.NET 10 + Angular 21)"
-summary: "Modular monolith .NET 10 API + Angular 21 standalone frontend. MongoDB, SignalR hubs, MassTransit sagas, EphemeralMongo tests. Tests must mock ALL external services."
+title: "UKSF API and web stack (.NET 11, Angular 22)"
+summary: "uksf/api is a modular monolith on .NET 11 with MongoDB, SignalR hubs, MassTransit sagas, and EphemeralMongo tests that must mock every external service; uksf/web is Angular 22 standalone components, Bun, Vitest, Playwright."
 ---
 
 # UKSF API stack
 
-**TL;DR**: UKSF's backend + frontend. Modular monolith .NET 10 API with MongoDB persistence, SignalR real-time hubs, MassTransit sagas for long-running workflows. Angular 21 standalone-component frontend. **Tests must mock every external service.**
+The API (`uksf/api`) is a modular monolith on .NET 11 (`net11.0`) with MongoDB, SignalR hubs, and MassTransit sagas. The web app (`uksf/web`) uses Angular 22 standalone components. Tests must mock every external service, and the versions here match `origin/main` on 2026-12-13.
 
 ## Solution structure (api/)
 
@@ -14,6 +14,7 @@ summary: "Modular monolith .NET 10 API + Angular 21 standalone frontend. MongoDB
 - **UKSF.Api.Modpack** — modpack building + Steam Workshop mod processing
 - **UKSF.Api.ArmaServer** — game server management
 - **UKSF.Api.ArmaMissions** — mission file management
+- **UKSF.Api.Backups**, **UKSF.BackupRestore** — database backups and the restore tool
 - **UKSF.Api.Launcher** — *incomplete/abandoned, ignore*
 - **UKSF.Api.Integrations.*** — Discord, Teamspeak, Instagram
 - **Tests/** — `.Tests` suffix mirror of source
@@ -41,7 +42,7 @@ Composed in `UKSF.Api/Extensions/ServiceExtensions.cs`:
 
 ## Real-time
 
-**SignalR** — see signalr-core:
+**SignalR** (the JSON casing trap is on [signalr-json-casing-mismatch](../concepts/signalr-json-casing-mismatch.md)):
 - Core hubs: `AllHub`, `AccountHub`, `NotificationHub`
 - Module hubs: `ServersHub`, `ModpackHub`
 - Angular frontend connects via `SignalRService`
@@ -49,7 +50,7 @@ Composed in `UKSF.Api/Extensions/ServiceExtensions.cs`:
 ## Background processing
 
 - **`IScheduledAction`** — recurring tasks (log pruning, server update checks, Teamspeak snapshots, Instagram token refresh)
-- **MassTransit** — saga state machines for long-running workflows. See masstransit-saga-state-machine. `WorkshopModStateMachine` coordinates Steam Workshop mod download → verify → extract → register.
+- **MassTransit** — saga state machines for long-running workflows. `WorkshopModStateMachine` coordinates Steam Workshop mod download → verify → extract → register.
 
 ## Authentication
 
@@ -62,7 +63,7 @@ Frontend uses `@auth0/angular-jwt`.
 
 ## Testing
 
-- **xUnit + FluentAssertions + Moq**
+- **xUnit 2 + FluentAssertions 8 + Moq**
 - **EphemeralMongo** — throwaway MongoDB for integration tests (replaced Mongo2Go)
 - `UKSF.Api.Tests.Common` shared utilities
 
@@ -70,7 +71,7 @@ Frontend uses `@auth0/angular-jwt`.
 
 CI runs the tests on GitHub-hosted runners, then deploys. Tests must never reach a real external service such as TeamSpeak, Discord, a game server, or MongoDB.
 
-**Must-mock list** (from CLAUDE.md):
+**Must-mock list** (from the `uksf/api` `AGENTS.md`):
 - **Teamspeak**: `ITeamspeakService`, `ITeamspeakManagerService`, `ITeamspeakGroupService`, hub context. Never launch `ts3server.exe` / `ts3client_win64.exe`.
 - **Discord**: `IDiscordClientService`, `IDiscordMessageService`, `DiscordSocketClient`. Never call `Connect()` / `LoginAsync()` / `StartAsync()`.
 - **HTTP externals**: `ISteamApiService`, `IInstagramService`, `IGithubService`, `IGameServersService`. No real HTTP.
@@ -84,7 +85,7 @@ CI runs the tests on GitHub-hosted runners, then deploys. Tests must never reach
 
 ## Frontend (web/)
 
-Angular 21 standalone components with Material Design + PrimeNG (org charts only):
+Angular 22 standalone components with Angular Material + PrimeNG (org charts only):
 - **No NgModules** (SharedModule kept for Storybook compatibility only)
 - `inject()` function for DI, `@if`/`@for` control flow
 - Feature-based folder layout under `src/app/features/<feature>/`

@@ -5,7 +5,7 @@ summary: "Add ace_missileguidance subclass directly onto vanilla/CUP/3CB ammo cl
 
 # ACE missile guidance: patch in-place on vanilla/3rd-party ammo bases (Route 2) rather than creating duplicate UKSF ammo classes
 
-**TL;DR**: Add `ace_missileguidance` subclass directly onto vanilla/CUP/3CB ammo classes in place; never create `uksf_*` duplicate ammo classes that would require rewiring every consumer aircraft pylon.
+Add the `ace_missileguidance` subclass to the existing vanilla, CUP, or 3CB ammo class in place. Never create a duplicate `uksf_*` ammo class, because every aircraft pylon that uses the ammo would then need rewiring.
 
 ## Context
 

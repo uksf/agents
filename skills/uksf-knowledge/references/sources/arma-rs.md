@@ -5,7 +5,7 @@ summary: "Rust crate abstracting Arma 3's C FFI extension protocol."
 
 # arma-rs — Rust Arma 3 extension framework
 
-**TL;DR**: Rust crate that hides Arma 3's raw C FFI extension API behind ergonomic macros + traits. Handles serialisation, command routing, callbacks, state. Used by UKSF modpack's `extension/` Rust DLL.
+arma-rs is a Rust crate that wraps the raw C FFI extension API of Arma 3 in macros and traits. It handles serialisation, command routing, callbacks, and state. The UKSF modpack Rust extension in `extension/` uses it.
 
 **Origin**: github.com/BrettMayson/arma-rs. Author: Brett Mayson (also ACE3 maintainer). Active Discord community.
 

@@ -5,7 +5,7 @@ summary: "Every routed page wraps in <app-default-content-areas> + a content-are
 
 # UKSF web layout system
 
-**TL;DR**: Angular 21 frontend enforces a single-source-of-truth padding/spacing architecture via shared content-area shells. Pages don't set their own outer padding — shells do. Spacing between elements uses `gap`, not `margin`.
+Shared content-area shells own the outer padding of every page in `uksf/web`. A page never sets its own outer padding. Spacing between elements uses `gap`, not `margin`.
 
 ## Core rule
 
