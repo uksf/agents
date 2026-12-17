@@ -116,6 +116,7 @@ Review UKSF SQF changes against these categories on top of the universal review 
 - **Sparse comments**: only when logic isn't self-evident. Skip restate-the-code comments and multi-paragraph rationale (those belong in commit messages). One-liners are OK for off-by-ones, workarounds, subtle ordering deps
 - **Function header stays accurate** — the top `/* */` header is the file's documentation and the only allowed comment. Every `fnc_*.sqf` keeps one. Parameters lists every `params [...]` entry in order with type and default; Description, Return value, and Example match what the code does now. A change to behaviour or params that leaves the header stale is a finding.
 - **Function header descriptions stay generic** — describe what the function does in the abstract, no specific assets/classnames/scenarios that motivated it (those date the doc and read as noise)
+- **Log through CBA macros only** — addon SQF logs with `INFO`, `WARNING`, `ERROR` and their `_N` forms (or `LOG`/`TRACE` for debug detail). A direct `diag_log`, or a message with an invented tag such as `[LC]`, is a finding. Rule: SQF logging: use the CBA macros, never diag_log
 - CBA TRACE macro usage: message is descriptive text, variables listed as separate args (e.g. `TRACE_2("description",_var1,_var2)` — auto-formats `_var1=value, _var2=value`)
 
 ### 10. Eden Modules and Configs
