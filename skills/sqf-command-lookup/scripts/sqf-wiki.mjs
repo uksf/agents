@@ -11,8 +11,8 @@ get prints, for each command or function: title, kind, revid and edit date,
 description, each syntax with its parameters and return value, argument and
 effect locality, server execution, multiplayer notes, and the first example.
 The last line says how many days ago the cache was synced. When the cache is
-more than 7 days old, get runs an incremental sync first. A name that is not
-in the cache is fetched live and cached.
+more than 7 days old, get refetches the requested pages live and asks you to
+run sync detached. A name that is not in the cache is fetched live and cached.
 
 Cache: $SQF_WIKI_CACHE, else .cache/sqf-wiki in your home directory.
 The wiki sits behind Cloudflare. The script reads the cf_clearance cookie
@@ -111,15 +111,18 @@ function closeMatches(index, name) {
 }
 
 async function get(names) {
-  let index = readJson("index.json", {});
+  const index = readJson("index.json", {});
   const meta = readJson("meta.json", {});
   const notes = [];
   const since = syncedAt(index, meta);
-  if (since && Date.now() - Date.parse(since) > 7 * day) {
-    console.error(`the cache is more than 7 days old: syncing first (each wiki call takes about 40 seconds)`);
+  const stale = since && Date.now() - Date.parse(since) > 7 * day;
+  if (stale) {
+    const known = names.map((name) => resolve(index, name)).filter(Boolean);
+    console.error("the cache is more than 7 days old: refetching the requested pages (about 40 seconds)");
     try {
-      await syncIncremental();
-      index = readJson("index.json", {});
+      if (known.length) await fetchPages(known, index);
+      writeJson("index.json", index);
+      notes.push("cache older than 7 days: these pages were refetched now. Run `sqf-wiki sync` detached to refresh the rest.");
     } catch (error) {
       notes.push(`refresh failed: ${error.message}`);
     }

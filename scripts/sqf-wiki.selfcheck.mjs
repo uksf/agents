@@ -38,13 +38,14 @@ const wiki = {
   "BIS fnc spawn": { revid: 50, timestamp: "2022-07-13T00:00:00Z", category: functions, content: "{{RV|type=function\n|descr= Runs code.\n|s1= code spawn [[BIS_fnc_spawn]]\n|p1= code: [[Code]]\n|r1= [[Nothing]]\n}}" },
 };
 
-const state = { log: [], changes: [], challenge: false, failRecent: false };
+const state = { log: [], changes: [], challenge: false, failAll: false };
 const server = createServer((req, res) => {
   const query = Object.fromEntries(new URL(req.url, "http://fake").searchParams);
   state.log.push(query);
   const reply = (status, body) => res.writeHead(status).end(typeof body === "string" ? body : JSON.stringify(body));
   if (state.challenge) return reply(403, "<title>Just a moment...</title>");
-  if (query.generator === "recentchanges") return state.failRecent ? reply(500, "boom") : reply(200, { query: { pages: state.changes } });
+  if (state.failAll) return reply(500, "boom");
+  if (query.generator === "recentchanges") return reply(200, { query: { pages: state.changes } });
   const normalized = [];
   const pages = query.titles.split("|").map((asked) => {
     const title = asked.replaceAll("_", " ");
@@ -113,28 +114,32 @@ try {
 
   const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000).toISOString();
   writeFileSync(join(cache, "meta.json"), JSON.stringify({ lastSync: tenDaysAgo }));
-  state.failRecent = true;
+  state.failAll = true;
   result = await run("get", "setPos");
   assert.equal(result.code, 0, result.stderr);
   assert.equal(result.stdout, `${setPosV1}\n\nrefresh failed: wiki API HTTP 500\n\ncache synced 10 days ago\n`);
-  assert.equal(JSON.parse(readFileSync(join(cache, "meta.json"), "utf8")).lastSync, tenDaysAgo, "a failed sync leaves meta.json alone");
+  assert.equal(JSON.parse(readFileSync(join(cache, "meta.json"), "utf8")).lastSync, tenDaysAgo, "a failed refresh leaves meta.json alone");
 
-  state.failRecent = false;
+  state.failAll = false;
   wiki.setPos = setPos(200, "Moves the object.");
+  const staleNote = "cache older than 7 days: these pages were refetched now. Run `sqf-wiki sync` detached to refresh the rest.";
+  result = await run("get", "setPos");
+  assert.deepEqual(result.calls, ["titles=setPos"], "a stale cache refetches only the requested page");
+  assert.equal(result.stdout, `${setPosOut(200, "Moves the object.")}\n\n${staleNote}\n\ncache synced 10 days ago\n`);
+
+  wiki.remoteExec = { ...wiki.remoteExec, revid: 301 };
   state.changes = [
     { title: "setPos", lastrevid: 200, categories: [commands] },
-    { title: "remoteExec", lastrevid: 300, categories: [commands] },
+    { title: "remoteExec", lastrevid: 301, categories: [commands] },
     { title: "Arma Reforger: Some Page", lastrevid: 9 },
   ];
-  result = await run("get", "setPos");
-  assert.deepEqual(result.calls, ["recentchanges", "titles=setPos"], "a stale cache makes one recentchanges call and refetches only the changed title");
-  assert.equal(state.log[0].grcend, tenDaysAgo);
-  assert.equal(result.stdout, `${setPosOut(200, "Moves the object.")}${synced0}`);
-  assert.match(result.stderr, /sync: 3 pages changed on the wiki since .*, 1 to refetch/);
-
   result = await run("sync");
-  assert.deepEqual(result.calls, ["recentchanges"]);
-  assert.match(result.stdout, /^synced: 3 pages changed on the wiki since \S+; refetched 0\n$/);
+  assert.deepEqual(result.calls, ["recentchanges", "titles=remoteExec"], "sync refetches only pages whose revid changed");
+  assert.equal(state.log[0].grcend, tenDaysAgo);
+  assert.match(result.stdout, /^synced: 3 pages changed on the wiki since \S+; refetched 1: remoteExec\n$/);
+  result = await run("get", "setPos");
+  assert.deepEqual(result.calls, [], "a synced cache needs no wiki call");
+  assert.equal(result.stdout, `${setPosOut(200, "Moves the object.")}${synced0}`);
 
   rmSync(cache, { recursive: true, force: true });
   state.challenge = true;
