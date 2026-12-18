@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -10,8 +10,8 @@ export const cacheDir = () => process.env.SQF_WIKI_CACHE || join(homedir(), ".ca
 export function writeAtomic(path, text, mode = 0o644) {
   mkdirSync(dirname(path), { recursive: true });
   const temporary = `${path}.${process.pid}.tmp`;
-  writeFileSync(temporary, text, { mode });
-  chmodSync(temporary, mode);
+  rmSync(temporary, { force: true });
+  writeFileSync(temporary, text, { mode, flag: "wx" });
   renameSync(temporary, path);
 }
 
@@ -45,8 +45,12 @@ export function storePage(index, page, kind = kindOf(page)) {
 }
 
 export function readCookie() {
-  const cookie = readJson("cookie.json", null);
-  return cookie?.ua && cookie?.cf_clearance ? cookie : null;
+  try {
+    const cookie = readJson("cookie.json", null);
+    return typeof cookie?.ua === "string" && typeof cookie?.cf_clearance === "string" ? cookie : null;
+  } catch {
+    return null;
+  }
 }
 
 export const saveCookie = (cookie) => writeJson("cookie.json", cookie, 0o600);

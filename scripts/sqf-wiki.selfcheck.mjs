@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const cli = join(import.meta.dirname, "..", "skills", "sqf-command-lookup", "scripts", "sqf-wiki.mjs");
+const { writeAtomic } = await import(join(import.meta.dirname, "..", "skills", "sqf-command-lookup", "scripts", "sqf-wiki-cache.mjs"));
 const commands = { title: "Category:Arma 3: Scripting Commands" };
 const functions = { title: "Category:Arma 3: Functions" };
 
@@ -45,6 +46,7 @@ const server = createServer((req, res) => {
   const reply = (status, body) => res.writeHead(status).end(typeof body === "string" ? body : JSON.stringify(body));
   if (state.challenge) return reply(403, "<title>Just a moment...</title>");
   if (state.failAll) return reply(500, "boom");
+  if (state.echo) return reply(200, { error: { code: "badtitle", info: `rejected cf_clearance=${state.echo}` } });
   if (query.generator === "recentchanges") return reply(200, { query: { pages: state.changes } });
   const normalized = [];
   const pages = query.titles.split("|").map((asked) => {
@@ -149,6 +151,26 @@ try {
   assert.equal(result.stdout, "");
   assert.match(result.stderr, /^the wiki needs a Cloudflare clearance cookie\. Open https:\/\/community\.bistudio\.com\/wiki\/setPos in your agent browser \(headed if the check loops\), then run sqf-wiki again\.$/m);
   assert.equal(existsSync(join(cache, "cookie.json")), false);
+
+  mkdirSync(cache, { recursive: true });
+  writeFileSync(join(cache, "cookie.json"), '{"ua":"x","cf_clearance":"MALFORMEDSECRET');
+  result = await run("get", "setPos");
+  assert.equal(result.code, 3, "a malformed cookie file is a cache miss");
+  assert.doesNotMatch(result.stdout + result.stderr, /MALFORMEDSECRET/);
+
+  state.challenge = false;
+  state.echo = "ECHOEDSECRET";
+  writeFileSync(join(cache, "cookie.json"), JSON.stringify({ ua: "x", cf_clearance: "ECHOEDSECRET" }));
+  result = await run("get", "setPos");
+  assert.equal(result.code, 1);
+  assert.equal(result.stderr, "sqf-wiki: wiki API error badtitle\n", "an API error never prints the response text");
+  state.echo = undefined;
+
+  const secretFile = join(cache, "secret.json");
+  writeFileSync(`${secretFile}.${process.pid}.tmp`, "stale", { mode: 0o644 });
+  process.env.SQF_WIKI_CACHE = cache;
+  writeAtomic(secretFile, "{}", 0o600);
+  assert.equal(statSync(secretFile).mode & 0o777, 0o600, "a stale temporary file cannot widen the cookie file mode");
 
   result = await run("bogus");
   assert.equal(result.code, 2);

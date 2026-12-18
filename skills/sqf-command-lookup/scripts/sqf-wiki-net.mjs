@@ -18,8 +18,13 @@ async function send(params, cookie, retries = 1) {
   }
   if (response.status === 403 || text.includes("Just a moment...")) return { challenge: true };
   if (!response.ok) throw new Error(`wiki API HTTP ${response.status}`);
-  const body = JSON.parse(text);
-  if (body.error) throw new Error(`wiki API error ${body.error.code}: ${body.error.info}`);
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new Error(`wiki API returned a response that is not JSON (HTTP ${response.status})`);
+  }
+  if (body.error) throw new Error(`wiki API error ${String(body.error.code).replace(/[^\w-]/g, "").slice(0, 40)}`);
   return { body };
 }
 
