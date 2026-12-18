@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { readCookie, saveCookie } from "./sqf-wiki-cache.mjs";
 
-export const cookieHelp = "the wiki needs a Cloudflare clearance cookie. Open https://community.bistudio.com/wiki/setPos in your agent browser (headed if the check loops), then run sqf-wiki again.";
+export const cookieHelp = "the wiki needs a Cloudflare clearance cookie. Open https://community.bistudio.com/wiki/setPos in your agent browser (headed if the check loops), then run the script again.";
+
+const headerSafe = (cookie) => /^[\x20-\x7e]{1,512}$/.test(cookie.ua) && /^[\x21-\x7e]{1,4096}$/.test(cookie.cf_clearance) && !cookie.cf_clearance.includes(";");
 
 export class CookieError extends Error {}
 
@@ -10,7 +12,13 @@ const apiBase = () => process.env.SQF_WIKI_API || "https://community.bistudio.co
 async function send(params, cookie, retries = 1) {
   const url = `${apiBase()}?${new URLSearchParams({ format: "json", formatversion: "2", ...params })}`;
   const headers = cookie ? { "user-agent": cookie.ua, cookie: `cf_clearance=${cookie.cf_clearance}` } : {};
-  const response = await fetch(url, { headers, signal: AbortSignal.timeout(300_000) });
+  let response;
+  try {
+    response = await fetch(url, { headers, signal: AbortSignal.timeout(300_000) });
+  } catch (error) {
+    const code = /^[A-Z_]{2,40}$/.test(error?.cause?.code ?? "") ? error.cause.code : error?.name === "TimeoutError" ? "timeout" : "network error";
+    throw new Error(`wiki request failed (${code})`);
+  }
   const text = await response.text();
   if (response.status >= 502 && response.status <= 504 && retries > 0) {
     await new Promise((done) => setTimeout(done, 5000));
@@ -24,12 +32,13 @@ async function send(params, cookie, retries = 1) {
   } catch {
     throw new Error(`wiki API returned a response that is not JSON (HTTP ${response.status})`);
   }
-  if (body.error) throw new Error(`wiki API error ${String(body.error.code).replace(/[^\w-]/g, "").slice(0, 40)}`);
+  if (body.error) throw new Error("the wiki API returned an error");
   return { body };
 }
 
 export async function request(params) {
-  let cookie = readCookie() ?? (await browserCookie());
+  const cached = readCookie();
+  let cookie = cached && headerSafe(cached) ? cached : await browserCookie();
   let result = await send(params, cookie);
   if (!result.challenge) return result.body;
   cookie = await browserCookie();
@@ -101,7 +110,7 @@ async function cookieFromPort(port) {
 async function browserCookie() {
   for (const port of debugPorts()) {
     const cookie = await cookieFromPort(port).catch(() => null);
-    if (!cookie) continue;
+    if (!cookie || !headerSafe(cookie)) continue;
     saveCookie(cookie);
     return cookie;
   }

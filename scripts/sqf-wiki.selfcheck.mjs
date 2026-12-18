@@ -46,7 +46,7 @@ const server = createServer((req, res) => {
   const reply = (status, body) => res.writeHead(status).end(typeof body === "string" ? body : JSON.stringify(body));
   if (state.challenge) return reply(403, "<title>Just a moment...</title>");
   if (state.failAll) return reply(500, "boom");
-  if (state.echo) return reply(200, { error: { code: "badtitle", info: `rejected cf_clearance=${state.echo}` } });
+  if (state.echo) return reply(200, { error: { code: `bad ${state.echo}`, info: `rejected cf_clearance=${state.echo}` } });
   if (query.generator === "recentchanges") return reply(200, { query: { pages: state.changes } });
   const normalized = [];
   const pages = query.titles.split("|").map((asked) => {
@@ -124,7 +124,7 @@ try {
 
   state.failAll = false;
   wiki.setPos = setPos(200, "Moves the object.");
-  const staleNote = "cache older than 7 days: these pages were refetched now. Run `sqf-wiki sync` detached to refresh the rest.";
+  const staleNote = "cache older than 7 days: these pages were refetched now. Run `node <skill-dir>/scripts/sqf-wiki.mjs sync` detached to refresh the rest.";
   result = await run("get", "setPos");
   assert.deepEqual(result.calls, ["titles=setPos"], "a stale cache refetches only the requested page");
   assert.equal(result.stdout, `${setPosOut(200, "Moves the object.")}\n\n${staleNote}\n\ncache synced 10 days ago\n`);
@@ -143,13 +143,19 @@ try {
   assert.deepEqual(result.calls, [], "a synced cache needs no wiki call");
   assert.equal(result.stdout, `${setPosOut(200, "Moves the object.")}${synced0}`);
 
-  rmSync(cache, { recursive: true, force: true });
+  writeFileSync(join(cache, "meta.json"), JSON.stringify({ lastSync: tenDaysAgo }));
   state.challenge = true;
+  result = await run("get", "setPos");
+  assert.equal(result.code, 3, "a challenge during a stale refresh still exits 3");
+  assert.equal(result.stdout, `${setPosOut(200, "Moves the object.")}\n\nrefresh failed: the wiki needs a Cloudflare clearance cookie\n\ncache synced 10 days ago\n`);
+  assert.match(result.stderr, /then run the script again\.$/m);
+
+  rmSync(cache, { recursive: true, force: true });
   result = await run("get", "setPos");
   assert.equal(result.code, 3);
   assert.deepEqual(result.calls, ["titles=setPos"]);
   assert.equal(result.stdout, "");
-  assert.match(result.stderr, /^the wiki needs a Cloudflare clearance cookie\. Open https:\/\/community\.bistudio\.com\/wiki\/setPos in your agent browser \(headed if the check loops\), then run sqf-wiki again\.$/m);
+  assert.match(result.stderr, /^the wiki needs a Cloudflare clearance cookie\. Open https:\/\/community\.bistudio\.com\/wiki\/setPos in your agent browser \(headed if the check loops\), then run the script again\.$/m);
   assert.equal(existsSync(join(cache, "cookie.json")), false);
 
   mkdirSync(cache, { recursive: true });
@@ -157,13 +163,17 @@ try {
   result = await run("get", "setPos");
   assert.equal(result.code, 3, "a malformed cookie file is a cache miss");
   assert.doesNotMatch(result.stdout + result.stderr, /MALFORMEDSECRET/);
+  writeFileSync(join(cache, "cookie.json"), JSON.stringify({ ua: "x", cf_clearance: "BAD\nHEADERSECRET" }));
+  result = await run("get", "setPos");
+  assert.equal(result.code, 3, "a cookie that is not a safe header value is a cache miss");
+  assert.doesNotMatch(result.stdout + result.stderr, /HEADERSECRET/);
 
   state.challenge = false;
   state.echo = "ECHOEDSECRET";
   writeFileSync(join(cache, "cookie.json"), JSON.stringify({ ua: "x", cf_clearance: "ECHOEDSECRET" }));
   result = await run("get", "setPos");
   assert.equal(result.code, 1);
-  assert.equal(result.stderr, "sqf-wiki: wiki API error badtitle\n", "an API error never prints the response text");
+  assert.equal(result.stderr, "sqf-wiki: the wiki API returned an error\n", "an API error never prints the response text");
   state.echo = undefined;
 
   const secretFile = join(cache, "secret.json");

@@ -51,7 +51,7 @@ async function syncIncremental() {
   const meta = readJson("meta.json", {});
   const index = readJson("index.json", {});
   const since = syncedAt(index, meta);
-  if (!since) throw new Error("the cache is empty: run sqf-wiki sync --full");
+  if (!since) throw new Error("the cache is empty: run `node <skill-dir>/scripts/sqf-wiki.mjs sync --full`");
   const started = new Date().toISOString();
   const changed = new Map();
   await requestAll({ action: "query", generator: "recentchanges", grcstart: started, grcend: since, grcnamespace: "0", grclimit: "500", grctype: "edit|new", prop: "categories|info", clcategories: catList, cllimit: "max" }, (pages) => {
@@ -116,20 +116,21 @@ async function get(names) {
   const notes = [];
   const since = syncedAt(index, meta);
   const stale = since && Date.now() - Date.parse(since) > 7 * day;
+  let cookieFailed = false;
   if (stale) {
     const known = names.map((name) => resolve(index, name)).filter(Boolean);
     console.error("the cache is more than 7 days old: refetching the requested pages (about 40 seconds)");
     try {
       if (known.length) await fetchPages(known, index);
       writeJson("index.json", index);
-      notes.push("cache older than 7 days: these pages were refetched now. Run `sqf-wiki sync` detached to refresh the rest.");
+      notes.push("cache older than 7 days: these pages were refetched now. Run `node <skill-dir>/scripts/sqf-wiki.mjs sync` detached to refresh the rest.");
     } catch (error) {
-      notes.push(`refresh failed: ${error.message}`);
+      cookieFailed = error instanceof CookieError;
+      notes.push(`refresh failed: ${cookieFailed ? "the wiki needs a Cloudflare clearance cookie" : error.message}`);
     }
   }
   const unknown = names.filter((name) => !resolve(index, name));
   let live = { pages: new Map(), aliases: new Map() };
-  let cookieFailed = false;
   if (unknown.length) {
     try {
       live = await fetchPages(unknown, index);
@@ -159,7 +160,7 @@ async function get(names) {
   const synced = syncedAt(index, readJson("meta.json", {}));
   const age = synced ? `cache synced ${Math.floor((Date.now() - Date.parse(synced)) / day)} days ago` : "cache never synced";
   if (blocks.length) console.log([...blocks, ...notes, age].join("\n\n"));
-  if (!readJson("meta.json", {}).lastFull) console.error("note: no full sync on this machine yet. Run `sqf-wiki sync --full` detached once (about an hour).");
+  if (!readJson("meta.json", {}).lastFull) console.error("note: no full sync on this machine yet. Run `node <skill-dir>/scripts/sqf-wiki.mjs sync --full` detached once (about an hour).");
   if (cookieFailed) console.error(cookieHelp);
   process.exitCode = cookieFailed ? 3 : missing ? 1 : 0;
 }

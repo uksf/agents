@@ -53,4 +53,9 @@ export function readCookie() {
   }
 }
 
-export const saveCookie = (cookie) => writeJson("cookie.json", cookie, 0o600);
+export function saveCookie(cookie) {
+  const path = join(cacheDir(), "cookie.json");
+  mkdirSync(cacheDir(), { recursive: true });
+  rmSync(path, { force: true });
+  writeFileSync(path, `${JSON.stringify(cookie)}\n`, { mode: 0o600, flag: "wx" });
+}
