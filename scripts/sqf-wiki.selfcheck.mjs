@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const cli = join(import.meta.dirname, "..", "skills", "sqf-command-lookup", "scripts", "sqf-wiki.mjs");
-const { writeAtomic } = await import(join(import.meta.dirname, "..", "skills", "sqf-command-lookup", "scripts", "sqf-wiki-cache.mjs"));
+const { writeAtomic } = await import("../skills/sqf-command-lookup/scripts/sqf-wiki-cache.mjs");
 const commands = { title: "Category:Arma 3: Scripting Commands" };
 const functions = { title: "Category:Arma 3: Functions" };
 
@@ -180,7 +180,7 @@ try {
   writeFileSync(`${secretFile}.${process.pid}.tmp`, "stale", { mode: 0o644 });
   process.env.SQF_WIKI_CACHE = cache;
   writeAtomic(secretFile, "{}", 0o600);
-  assert.equal(statSync(secretFile).mode & 0o777, 0o600, "a stale temporary file cannot widen the cookie file mode");
+  if (process.platform !== "win32") assert.equal(statSync(secretFile).mode & 0o777, 0o600, "a stale temporary file cannot widen the cookie file mode");
 
   result = await run("bogus");
   assert.equal(result.code, 2);
